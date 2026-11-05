@@ -1,0 +1,30 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ps2build/setup-sdk@main
+        with:
+          ps2dev: /opt/ps2dev
+          components: toolchain,cmake,ninja,llvm-toolchain
+
+      - name: Build
+        env:
+          PS2DEV: /opt/ps2dev
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja -DENABLE_SHARED=FALSE -DWITH_SIMD=0 -DWITH_TOOLS=0 -DWITH_TESTS=0 -DWITH_TURBOJPEG=0
+          cmake --build build --target jpeg-static
+
+      - name: Build (llvm)
+        env:
+          PS2DEV: /opt/ps2dev
+        run: |
+          cmake -S . -B build-llvm -DCMAKE_TOOLCHAIN_FILE=/opt/ps2dev/cmake/ps2dev_llvm.cmake -G Ninja -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja -DENABLE_SHARED=FALSE -DWITH_SIMD=0 -DWITH_TOOLS=0 -DWITH_TESTS=0 -DWITH_TURBOJPEG=0
+          cmake --build build-llvm --target jpeg-static

@@ -1,0 +1,10 @@
+name: jpeg
+origin: port:libjpeg-turbo
+tier: world
+license: BSD-style (IJG/BSD-3-Clause/zlib mix - see LICENSE.md)
+
+artifacts:
+  - kind: library
+    target: [ee]
+    include_dirs: [include]
+    lib: lib/libjpeg.a

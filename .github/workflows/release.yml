@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ps2build/setup-sdk@main
+        with:
+          ps2dev: /opt/ps2dev
+          components: toolchain,cmake,ninja,llvm-toolchain
+
+      - name: Build and install
+        env:
+          PS2DEV: /opt/ps2dev
+        run: |
+          cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/ps2dev/staging/packages -G Ninja -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja -DENABLE_SHARED=FALSE -DWITH_SIMD=0 -DWITH_TOOLS=0 -DWITH_TESTS=0 -DWITH_TURBOJPEG=0
+          cmake --build build --target jpeg-static
+          cmake --install build
+          cmake -S . -B build-llvm -DCMAKE_TOOLCHAIN_FILE=/opt/ps2dev/cmake/ps2dev_llvm.cmake -DCMAKE_INSTALL_PREFIX=/opt/ps2dev/staging/packages-llvm -G Ninja -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja -DENABLE_SHARED=FALSE -DWITH_SIMD=0 -DWITH_TOOLS=0 -DWITH_TESTS=0 -DWITH_TURBOJPEG=0
+          cmake --build build-llvm --target jpeg-static
+          cmake --install build-llvm
+          cp LICENSE.md /opt/ps2dev/staging/packages/LICENSE.md
+          cp LICENSE.md /opt/ps2dev/staging/packages-llvm/LICENSE.md
+
+      - name: Package
+        run: |
+          (cd /opt/ps2dev/staging/packages && zip -r "$GITHUB_WORKSPACE/jpeg-${GITHUB_REF_NAME}-gcc.zip" .)
+          (cd /opt/ps2dev/staging/packages-llvm && zip -r "$GITHUB_WORKSPACE/jpeg-${GITHUB_REF_NAME}-llvm.zip" .)
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" jpeg-*.zip
